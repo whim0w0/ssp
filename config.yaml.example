@@ -1,0 +1,10 @@
+host: your-server
+user: your-user
+key: /home/your-user/.ssh/id_ed25519
+password: false
+socks5: ""
+trust_host_key: false
+listen: 127.0.0.1:1080
+remote_bin: ssp
+channels: 1
+keepalive: 30s

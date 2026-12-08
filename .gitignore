@@ -1,0 +1,24 @@
+# 本地连接配置与敏感凭据
+/config.yaml
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 编译产物
+/ssp
+/ssp-linux-*
+/ssp-windows-*
+/ssp-darwin-*
+*.exe
+*.test
+*.out
+/dist/
+/build/
+
+# 编辑器与系统文件
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db
