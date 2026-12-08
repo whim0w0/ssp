@@ -57,11 +57,36 @@ ssp -c config.yaml
 ## 源码结构
 
 - `main.go`：命令入口及服务端内部子命令分发。
-- `client.go`：YAML 配置、SSH 认证及客户端主流程。
+- `config.go`：配置加载、默认值与参数校验，不建立网络连接。
+- `client.go`：SSH 认证及客户端会话编排。
 - `terminal.go`：交互式 SSH shell、热键处理和就绪标记识别。
-- `proxy.go`：本地 SOCKS5 监听及 SSH 复用协议客户端。
-- `server.go`：远端 loopback 服务、复用协议服务端和 SOCKS5 CONNECT 处理。
-- `ssh_transport.go`：SSH/SOCKS5 建连、私钥解析和保活。
+- `proxy.go`：本地 SOCKS5 监听及代理会话管理。
+- `mux_protocol.go`：客户端和服务端共用的帧协议编解码及校验。
+- `mux_client.go`：SSH 复用通道池与客户端逻辑流管理。
+- `mux_server.go`：服务端复用帧处理与逻辑流管理。
+- `server.go`：远端 loopback 服务生命周期及 pipe-client 桥接。
+- `socks5.go`：SOCKS5 CONNECT 握手与目标转发。
+- `ssh_transport.go`：SSH/SOCKS5 建连、私钥解析和可取消的保活。
+
+保持单个 `main` 包，按职责拆分文件；现有命令、配置格式与多路复用帧格式不变。
+
+## 测试
+
+```sh
+go test ./...
+go test -race ./...
+go vet ./...
+```
+
+测试不需要真实 SSH 账号。跨真实 SSH 的终端交互、快捷键和代理转发仍需联调验证。
+
+依赖暂不可下载时，可以先运行仅使用标准库的协议与服务退出测试：
+
+```sh
+go test mux_protocol.go mux_protocol_test.go mux_server.go mux_server_test.go server.go server_test.go socks5.go socks5_test.go
+```
+
+这只是子集验证，不能代替全项目测试和构建。
 
 ## 当前范围
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,8 +13,8 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// startKeepalive periodically sends an SSH global request and reports a lost connection.
-func startKeepalive(client *ssh.Client, interval time.Duration) <-chan error {
+// startKeepalive 随会话取消退出；正在等待的请求由会话所有者关闭 SSH 连接来解除。
+func startKeepalive(ctx context.Context, client *ssh.Client, interval time.Duration) <-chan error {
 	if interval == 0 {
 		return nil
 	}
@@ -22,7 +23,12 @@ func startKeepalive(client *ssh.Client, interval time.Duration) <-chan error {
 		defer close(errCh)
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
-		for range ticker.C {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
 			_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
 			if err != nil {
 				errCh <- err

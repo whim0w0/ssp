@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,25 +14,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 	"golang.org/x/term"
-	"gopkg.in/yaml.v3"
 )
-
-type clientConfig struct {
-	Host         string `yaml:"host"`
-	User         string `yaml:"user"`
-	Key          string `yaml:"key"`
-	Password     bool   `yaml:"password"`
-	SOCKS5       string `yaml:"socks5"`
-	TrustHostKey bool   `yaml:"trust_host_key"`
-	Listen       string `yaml:"listen"`
-	RemoteBin    string `yaml:"remote_bin"`
-	Channels     int    `yaml:"channels"`
-	Keepalive    string `yaml:"keepalive"`
-}
-
-func defaultClientConfig() clientConfig {
-	return clientConfig{Key: filepath.Join(os.Getenv("HOME"), ".ssh", "id_ed25519"), Listen: "127.0.0.1:1080", RemoteBin: "ssp", Channels: 1, Keepalive: "30s"}
-}
 
 // runClient accepts only -c for client configuration and starts the SSH workflow.
 func runClient(args []string) error {
@@ -43,35 +26,9 @@ func runClient(args []string) error {
 	if fs.NArg() != 0 {
 		return errors.New("unexpected positional arguments; usage: ssp -c config.yaml")
 	}
-	data, err := os.ReadFile(*configPath)
+	cfg, keepalive, err := loadClientConfig(*configPath)
 	if err != nil {
-		return fmt.Errorf("read config %s: %w", *configPath, err)
-	}
-	cfg := defaultClientConfig()
-	if err = yaml.Unmarshal(data, &cfg); err != nil {
-		return fmt.Errorf("parse config %s: %w", *configPath, err)
-	}
-	if cfg.Host == "" || cfg.User == "" {
-		return errors.New("config must specify host and user")
-	}
-	keepalive, err := time.ParseDuration(cfg.Keepalive)
-	if err != nil || keepalive < 0 {
-		return errors.New("keepalive must be 0 or a positive duration such as 30s")
-	}
-	if cfg.Channels < 1 || cfg.Channels > 256 {
-		return errors.New("channels must be between 1 and 256")
-	}
-	if cfg.Key == "" {
-		cfg.Key = filepath.Join(os.Getenv("HOME"), ".ssh", "id_ed25519")
-	}
-	if cfg.Listen == "" {
-		cfg.Listen = "127.0.0.1:1080"
-	}
-	if cfg.RemoteBin == "" {
-		cfg.RemoteBin = "ssp"
-	}
-	if !strings.Contains(cfg.Host, ":") {
-		cfg.Host += ":22"
+		return err
 	}
 
 	var auth []ssh.AuthMethod
@@ -148,5 +105,7 @@ func runClient(args []string) error {
 	for i := range password {
 		password[i] = 0
 	}
-	return interactiveSSH(sshConn, cfg.Listen, cfg.RemoteBin, cfg.Channels, startKeepalive(sshConn, keepalive))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	return interactiveSSH(sshConn, cfg.Listen, cfg.RemoteBin, cfg.Channels, startKeepalive(ctx, sshConn, keepalive))
 }
