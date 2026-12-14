@@ -6,6 +6,8 @@ ssp 通过 SSH 的交互式 shell 和 `exec` 通道承载 SOCKS5 TCP 代理。�
 
 客户端交互式 shell 本身还占用一个 SSH session，因此 `channels` 也计入服务器的 `MaxSessions` 限制。例如 `MaxSessions 10` 时，代理通道最多可配置为 9。客户端和服务器都需要更新到支持多路复用的新版 `ssp`。
 
+灵感来源kitty图形协议
+
 ## 编译
 
 需要 Go 1.23 或更高版本：
